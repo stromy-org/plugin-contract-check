@@ -1,0 +1,7 @@
+# Suite contract for plugin-contract-check (arbiter R1): no suite applies. The
+# repository is a reusable signed-entitlement verifier workflow
+# (.github/workflows/entitlement-contract.yml) and holds no test files; consumers
+# exercise it on their own pull requests.
+version: 1
+not_applicable_reason: Reusable entitlement-verifier workflow with no test files; it is exercised by the consuming repositories' pull requests, not by a suite of its own.
+suites: []
