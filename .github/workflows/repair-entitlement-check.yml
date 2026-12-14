@@ -23,7 +23,7 @@ jobs:
           VERIFIER_SHA: ${{ inputs.verifier_sha }}
         run: |
           [[ "$VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: stromy-org/plugin-contract-check
           ref: ${{ inputs.verifier_sha }}

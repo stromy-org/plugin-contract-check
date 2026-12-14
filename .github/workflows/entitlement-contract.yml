@@ -35,7 +35,7 @@ jobs:
           [[ "$VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::verifier_sha must be a 40-hex commit"; exit 1; }
 
       - name: Fetch the verifier and the pinned key list
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: stromy-org/plugin-contract-check
           ref: ${{ inputs.verifier_sha }}
@@ -43,14 +43,14 @@ jobs:
           persist-credentials: false
 
       - name: The base branch (what the PR is merging into)
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
           persist-credentials: false
 
       - name: The PR head, as untrusted data
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
