@@ -1,0 +1,36 @@
+name: required-entitlements
+
+# The organization required workflow for public client plugins (ORG-PLAN-817). An org ruleset
+# runs THIS file, from this repository at the ruleset's pinned release tag, on every pull
+# request in each matching plugin. The plugin's PR cannot edit it, delete it or point it at
+# another verifier: GitHub reads the source from here, never from the plugin.
+#
+# It calls the reusable check by its fully qualified path at a reviewed commit and passes the
+# same full SHA as `verifier_sha`, so the verifier code and the pinned keys come from that one
+# commit. Rotating the pin is a new release of this repository plus a ruleset ref change.
+#
+# The trigger is plain `pull_request` with no branch or path filter: a required workflow that
+# a filter skips would leave the merge waiting. The PR head is read as untrusted data by the
+# reusable workflow; nothing from the plugin runs. No secret is used.
+#
+# Status check context: `required-entitlements / verify` (this job, then the reusable job).
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: required-entitlements-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  required-entitlements:
+    # This file also sits in this repository's own workflows. This repository is the verifier,
+    # not a plugin, and holds no entitlements, so the job runs everywhere except here.
+    if: github.repository != 'stromy-org/plugin-contract-check'
+    uses: stromy-org/plugin-contract-check/.github/workflows/entitlement-contract.yml@6127615a0fa51fad81a8d3c0407fe75259123d92
+    with:
+      verifier_sha: 6127615a0fa51fad81a8d3c0407fe75259123d92
