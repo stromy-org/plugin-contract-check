@@ -12,7 +12,6 @@ private reusable workflow or read a private secret.
 | `allowed_signers` | the pinned public keys; empty until activation |
 | `.github/workflows/required-entitlements.yml` | the org required workflow: an organization ruleset runs it from this repo at a pinned release tag on every plugin PR; it calls the reusable workflow at a reviewed full SHA (ORG-PLAN-817) |
 | `.github/workflows/entitlement-contract.yml` | the reusable workflow, pinned by full commit SHA |
-| `caller/entitlement-contract.yml` | the legacy plugin-local caller on `pull_request_target`, retired plugin by plugin after the required workflow is enforced |
 | `.github/workflows/repair-entitlement-check.yml` | reusable repair workflow, executed with only the calling plugin's Actions-write token |
 | `caller/repair-entitlement-check.yml` | scheduled plugin-local caller installed by the parent writer |
 | `repair_current_head.py` | reruns one cancelled or timed-out verifier run already bound to an open PR's current head |
@@ -23,21 +22,19 @@ private reusable workflow or read a private secret.
 1. The private parent signs `entitlements.json` (SSH signature, namespace `stromy-entitlements`) and
    opens a PR in each public plugin with it and `entitlements.json.sig`.
 2. A plugin PR runs `required-entitlements.yml` from this repository, at the ruleset's pinned ref, so the PR cannot
-   edit the workflow that judges it. (A legacy local caller runs on `pull_request_target`, so GitHub executes the
-   **base** branch's copy.) The PR head is checked out as untrusted data.
+   edit the workflow that judges it. The PR head is checked out as untrusted data.
 3. The workflow reads the live PR and refuses a moved head, moved base, closed PR or checkout mismatch.
    It repeats this proof after verification, so a verdict from an older PR revision cannot pass.
 4. The verifier checks: both files exist and the repo matches; the signature verifies under a pinned key;
    `seq` did not go down and `generated_at` is at most 45 days old; every server in `.agents/mcp.json` is entitled;
    the entitlements and signature change only together with a higher `seq`. From this revision it no longer
    refuses a PR that edits the local caller (ORG-PLAN-817): the org required workflow runs from this repo, so
-   a plugin PR cannot change the source of its own verdict. Older revisions, still pinned by local callers,
-   keep that refusal until those callers are retired.
+   a plugin PR cannot change the source of its own verdict. The plugin-local callers that pinned older
+   revisions are retired (ORG-PLAN-817 C8).
 5. Anything missing, unreadable or unavailable is `failure`. Zero checks executed is `failure`.
 
-The org required workflow reports the context `required-entitlements / verify`. The legacy local caller reports
-`entitlement-contract / verify`; the strict status rule moves to the new context before the callers are retired
-(ORG-PLAN-817).
+The org required workflow reports the context `required-entitlements / verify`, which an organization ruleset
+also requires as a strict status check on every public plugin (ORG-PLAN-817).
 
 ## Key rotation (add the new key, then remove the old)
 
