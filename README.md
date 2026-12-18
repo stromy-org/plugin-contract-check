@@ -27,7 +27,10 @@ private reusable workflow or read a private secret.
    It repeats this proof after verification, so a verdict from an older PR revision cannot pass.
 4. The verifier checks: both files exist and the repo matches; the signature verifies under a pinned key;
    `seq` did not go down and `generated_at` is at most 45 days old; every server in `.agents/mcp.json` is entitled;
-   the PR does not edit the caller, and the entitlements and signature change only together with a higher `seq`.
+   the entitlements and signature change only together with a higher `seq`. From this revision it no longer
+   refuses a PR that edits the local caller (ORG-PLAN-817): the org required workflow runs from this repo, so
+   a plugin PR cannot change the source of its own verdict. Older revisions, still pinned by local callers,
+   keep that refusal until those callers are retired.
 5. Anything missing, unreadable or unavailable is `failure`. Zero checks executed is `failure`.
 
 The required status check is the context `entitlement-contract / verify`.
