@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Verify a public plugin's signed entitlements file (ORG-PLAN-413 B3P).
 
-Runs in the PUBLIC plugin's own pull-request CI. The private parent signs what each
+Runs in the PUBLIC plugin's pull-request CI, from this repo's pinned revision (the org
+required workflow, ORG-PLAN-817; older plugin-local callers pin older revisions). The
+private parent signs what each
 plugin is entitled to (`entitlements.json` + `entitlements.json.sig`, an SSH signature
 in the namespace `stromy-entitlements`); this verifier checks the signature against a
 public key list the plugin's PR cannot alter, then checks `configured <= entitled`.
@@ -19,8 +21,10 @@ Checks, in order. ANY failure exits 1 and the workflow concludes `failure`, neve
      writer fails closed instead of freezing stale entitlements)
   4. configured <= entitled: every MCP server in `.agents/mcp.json` is in `entitled`
      (an unused entitlement is valid)
-  5. protected paths: the PR edits none of the caller workflow; the entitlements file
-     and its signature change only together and with a higher `seq`
+  5. protected paths: the entitlements file and its signature change only together and
+     with a higher `seq`. Plugin workflows are not protected here: the organization
+     ruleset runs this check from its own pinned source, so a PR that edits or deletes a
+     plugin workflow cannot change the verdict (ORG-PLAN-817 retired the caller veto).
 
 `executed=<n>` is printed last; zero executed checks is itself a failure.
 
@@ -44,7 +48,6 @@ IDENTITY = "stromy-entitlements"
 ENTITLEMENTS = "entitlements.json"
 SIGNATURE = "entitlements.json.sig"
 MCP_CONFIG = ".agents/mcp.json"
-CALLER = ".github/workflows/entitlement-contract.yml"
 SCHEMA = 1
 MAX_BYTES = 256 * 1024
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -193,8 +196,6 @@ def check(head: Path, base: Path | None, repo: str, allowed_signers: Path, chang
 
     # 5. protected paths
     def protected() -> None:
-        if CALLER in changed:
-            raise Failure(f"protected path: {CALLER} is edited by this PR (operators change it with ruleset bypass)")
         moved = {p for p in changed if p in (ENTITLEMENTS, SIGNATURE)}
         if moved and moved != {ENTITLEMENTS, SIGNATURE}:
             raise Failure("protected path: entitlements.json and its signature must change together")

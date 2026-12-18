@@ -1,14 +1,17 @@
 name: entitlement-contract (reusable)
 
-# The reusable half of the public-plugin entitlement check (ORG-PLAN-413 B3P). A public
-# plugin's thin caller (caller/entitlement-contract.yml) calls this workflow PINNED BY FULL
-# COMMIT SHA. It verifies the plugin's signed entitlements file against the key list in this
-# repo and checks configured <= entitled. No secret is used or needed: the key list is public
-# and the signature is made by the private parent.
+# The reusable half of the public-plugin entitlement check (ORG-PLAN-413 B3P). It is called
+# PINNED BY FULL COMMIT SHA, by the org required workflow (required-entitlements.yml, run by
+# the organization ruleset from this repo, ORG-PLAN-817) and, until they are retired, by the
+# plugin-local thin callers (caller/entitlement-contract.yml). It verifies the plugin's signed
+# entitlements file against the key list in this repo and checks configured <= entitled. No
+# secret is used or needed: the key list is public and the signature is made by the private
+# parent.
 #
-# Trust: the caller runs on `pull_request_target`, so GitHub executes the BASE branch's copy of
-# the caller. The PR head is checked out as untrusted DATA only: no script from it is run, no
-# build step, no credential persisted.
+# Trust: neither caller runs code from the PR. The required workflow's source is this repo at
+# the ruleset's pinned ref; a local caller runs on `pull_request_target`, so GitHub executes the
+# base branch's copy. The PR head is checked out as untrusted DATA only: no script from it is
+# run, no build step, no credential persisted.
 
 on:
   workflow_call:
