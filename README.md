@@ -38,13 +38,18 @@ also requires as a strict status check on every public plugin (ORG-PLAN-817).
 
 ## Key rotation (add the new key, then remove the old)
 
-1. Generate the new keypair. Add its public key to `allowed_signers` as an extra line and merge. Bump each
-   plugin caller's pinned SHA (an operator change). With the required workflow, the pin is one new release of
-   this repository: move `required-entitlements.yml` to the new commit, tag it, and change the ruleset's ref.
+1. Generate the new keypair. Add its public key to `allowed_signers` as an extra line and merge. Then make one
+   central release: move both SHAs in `required-entitlements.yml` to that commit, merge, tag the result, and
+   change the ref in the `require-plugin-entitlement-workflow` ruleset. The ruleset change is an operator
+   decision on its exact Terraform plan. No plugin repository changes.
 2. Switch `ENTITLEMENTS_SIGNING_KEY` in stromy-org to the new key and re-run the writer so every plugin is re-signed.
 3. Only after every plugin verifies under the new key, remove the old line. A compromise runs the same
-   sequence with step 3 done at once. Removing a key from this repo alone does not revoke it for a plugin:
-   each caller pins an immutable verifier commit, so the caller pins must move to the removal commit.
+   sequence with step 3 done at once. Removing a key from `main` alone does not revoke it: the ruleset's tag
+   pins an immutable verifier commit, so the removal needs its own central release and ruleset ref change.
+
+The retry workflow has a separate pin. The stromy-org Actions variable `PLUGIN_CONTRACT_CHECK_SHA` names its
+commit, and the parent writer moves `repair-entitlement-check.yml` in each plugin to it. It reads no keys, so
+a key rotation does not need to move it.
 
 Activation (create this repo, mint the key, require the check on the public-plugin rulesets) is an operator
 gate: ORG-PLAN-413 B3PA.
