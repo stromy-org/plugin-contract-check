@@ -5,10 +5,9 @@ This runs inside the public plugin, on its default branch, with only that repo's
 Actions(write) GITHUB_TOKEN. A missing run cannot be created by rerun; the parent
 fleet reconcile reports it as a fail-closed owner issue instead.
 
-Which run counts depends on the rule in force on the default branch (ORG-PLAN-817):
-when the org ruleset requires the central `required-entitlements.yml` from this
-repository's verifier source, only that org-required run is the check; the local
-legacy caller is ignored. Otherwise the legacy `pull_request_target` caller is.
+The check is the org-required `required-entitlements.yml` run (ORG-PLAN-817). When the
+default branch's effective rules do not require it from this repository's verifier
+source, nothing is retried: the parent fleet reconcile reports the missing rule.
 """
 from __future__ import annotations
 
@@ -19,9 +18,6 @@ import subprocess  # noqa: S404 - fixed gh commands, no shell
 import sys
 from typing import Callable
 
-WORKFLOW = "entitlement-contract.yml"
-PATH = ".github/workflows/entitlement-contract.yml"
-LEGACY_EVENT = "pull_request_target"
 #: The org-required workflow: its path, the source repository the ruleset names, and the
 #: reusable verifier it must call. Its run is listed in the plugin with a
 #: `.../actions/required_workflows/<id>` workflow URL, which a same-named local file never has.
@@ -79,12 +75,10 @@ def requires_central(repo: str, api: Callable[[list[str]], dict | list]) -> tupl
     return False, default
 
 
-def is_check_run(run: dict, repo: str, head: str, central: bool) -> bool:
-    """Is this run the entitlement check for `head` under the rule in force?"""
+def is_check_run(run: dict, repo: str, head: str) -> bool:
+    """Is this run the org-required entitlement check for `head`?"""
     if run.get("head_sha") != head:
         return False
-    if not central:
-        return run.get("event") == LEGACY_EVENT and run.get("path") == PATH
     url = run.get("workflow_url")
     refs = run.get("referenced_workflows")
     return (run.get("event") == REQUIRED_EVENT and run.get("path") == REQUIRED_PATH
@@ -95,42 +89,40 @@ def is_check_run(run: dict, repo: str, head: str, central: bool) -> bool:
                     and SHA.fullmatch(str(r.get("path", ""))[len(VERIFIER_REF):]) for r in refs))
 
 
-def run_inventory(repo: str, head: str, central: bool, number: int,
+def run_inventory(repo: str, head: str, number: int,
                   api: Callable[[list[str]], dict | list]) -> list[dict]:
-    if central:
-        # The org-required workflow is not in this repository's workflow list, so list by head.
-        argv = ["api", "-X", "GET", f"repos/{repo}/actions/runs",
-                "-f", f"head_sha={head}", "-f", f"event={REQUIRED_EVENT}", "-f", "per_page=100"]
-    else:
-        argv = ["api", "-X", "GET", f"repos/{repo}/actions/workflows/{WORKFLOW}/runs",
-                "-f", f"head_sha={head}", "-f", f"event={LEGACY_EVENT}", "-f", "per_page=100"]
-    result = api(argv)
+    # The org-required workflow is not in this repository's workflow list, so list by head.
+    result = api(["api", "-X", "GET", f"repos/{repo}/actions/runs",
+                  "-f", f"head_sha={head}", "-f", f"event={REQUIRED_EVENT}", "-f", "per_page=100"])
     if not isinstance(result, dict) or not isinstance(result.get("workflow_runs"), list):
         raise Refused(f"run inventory unreadable for PR {number}")
     if not isinstance(result.get("total_count"), int) or result["total_count"] > 100:
         raise Refused(f"run inventory capped for PR {number}")
     return [run for run in result["workflow_runs"]
-            if isinstance(run, dict) and is_check_run(run, repo, head, central)]
+            if isinstance(run, dict) and is_check_run(run, repo, head)]
 
 
 def repair(repo: str, api: Callable[[list[str]], dict | list] = gh) -> tuple[int, list[str]]:
     if not REPO.fullmatch(repo):
         raise Refused("GITHUB_REPOSITORY is not owner/name")
     central, default = requires_central(repo, api)
+    if not central:
+        return 0, [f"rule not in force: {default} does not require the org entitlement workflow; "
+                   "nothing to retry, parent reconcile reports it"]
     prs = api(["pr", "list", "--repo", repo, "--state", "open", "--limit", "1000",
                "--json", "number,headRefOid,baseRefName"])
     if not isinstance(prs, list) or len(prs) >= 1000:
         raise Refused("open PR inventory unreadable or capped")
     repaired = 0
-    notes = [f"rule in force: {'org required workflow' if central else 'legacy caller'}"]
+    notes = ["rule in force: org required workflow"]
     for pr in prs:
         number, head = pr.get("number"), pr.get("headRefOid")
         if not isinstance(number, int) or not isinstance(head, str) or not SHA.fullmatch(head):
             raise Refused("open PR has invalid number or head")
-        if central and pr.get("baseRefName") != default:
+        if pr.get("baseRefName") != default:
             notes.append(f"PR {number}: base is not {default}; the required workflow does not apply")
             continue
-        runs = run_inventory(repo, head, central, number, api)
+        runs = run_inventory(repo, head, number, api)
         if not runs:
             notes.append(f"PR {number}: no current-head run; parent reconcile must alert the owner")
             continue
@@ -148,7 +140,7 @@ def repair(repo: str, api: Callable[[list[str]], dict | list] = gh) -> tuple[int
             notes.append(f"PR {number}: head moved before rerun; refused")
             continue
         fresh = api(["api", f"repos/{repo}/actions/runs/{run_id}"])
-        if (not isinstance(fresh, dict) or not is_check_run(fresh, repo, head, central)
+        if (not isinstance(fresh, dict) or not is_check_run(fresh, repo, head)
                 or fresh.get("conclusion") not in REPAIRABLE or fresh.get("run_attempt") != 1):
             notes.append(f"PR {number}: run changed before rerun; refused")
             continue
