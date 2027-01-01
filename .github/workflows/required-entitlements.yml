@@ -31,6 +31,6 @@ jobs:
     # This file also sits in this repository's own workflows. This repository is the verifier,
     # not a plugin, and holds no entitlements, so the job runs everywhere except here.
     if: github.repository != 'stromy-org/plugin-contract-check'
-    uses: stromy-org/plugin-contract-check/.github/workflows/entitlement-contract.yml@6127615a0fa51fad81a8d3c0407fe75259123d92
+    uses: stromy-org/plugin-contract-check/.github/workflows/entitlement-contract.yml@5b7f0ba61f63657d07cec06de08dc32eb15b6e93
     with:
       verifier_sha: 6127615a0fa51fad81a8d3c0407fe75259123d92
